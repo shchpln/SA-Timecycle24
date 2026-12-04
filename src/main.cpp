@@ -1,5 +1,7 @@
 #include "gta.h"
 #include <string>
+#include <memory>
+#include <errno.h>
 
 HMODULE dllModule;
 
@@ -241,29 +243,51 @@ ModuleDirectory(HMODULE module)
 }
 
 static bool
-Load24HourFile(const wchar_t *path)
+Load24HourFile(const wchar_t *path, FILE *log, bool &found)
 {
 	FILE *file = _wfopen(path, L"rb");
-	if(!file)
+	if(!file){
+		if(errno != ENOENT && errno != ENOTDIR){
+			found = true;
+			if(log)
+				fwprintf(log, L"Could not open \"%ls\" (error %d).\n", path, errno);
+		}
 		return false;
+	}
 
-	const bool loaded = CTimeCycle::Load24HourData(file);
+	found = true;
+	const auto result = CTimeCycle::Load24HourData(file);
 	fclose(file);
-	return loaded;
+	if(log){
+		switch(result.status){
+		case TimecycleDataResult::Loaded:
+			fwprintf(log, L"Loaded timecyc_24h.dat from \"%ls\".\n", path);
+			break;
+		case TimecycleDataResult::StandardLayout:
+			fwprintf(log, L"\"%ls\" uses the standard 8-slot timecycle layout (%u data rows). Expected 24 rows per weather.\n", path, result.rows);
+			break;
+		case TimecycleDataResult::InvalidRow:
+			fwprintf(log, L"\"%ls\": line %u has an invalid format. Expected 52 numeric fields.\n", path, result.line);
+			break;
+		case TimecycleDataResult::WrongRowCount:
+			fwprintf(log, L"\"%ls\": line %u: %ls. Found %u data rows, expected %u.\n",
+				path, result.line, result.rows < NUMHOURS * NUMWEATHERS ? L"unexpected end of file" : L"unexpected additional data row",
+				result.rows, static_cast<unsigned>(NUMHOURS * NUMWEATHERS));
+			break;
+		case TimecycleDataResult::ReadError:
+			fwprintf(log, L"\"%ls\": read error at line %u.\n", path, result.line);
+			break;
+		}
+	}
+	return result.status == TimecycleDataResult::Loaded;
 }
 
-static bool
-Load24HourFileIn(const std::wstring &directory)
-{
-	return !directory.empty() && Load24HourFile((directory + L"timecyc_24h.dat").c_str());
-}
-
-static bool
-LoadModLoaderTimecycle()
+static std::wstring
+ModLoaderTimecyclePath()
 {
 	HMODULE plugin;
 	if(!GetModuleHandleExW(0, L"timecycle24.dll", &plugin))
-		return false;
+		return {};
 
 	using GetTimecycle24Path = BOOL (*)(wchar_t *, size_t);
 	const auto getPath = reinterpret_cast<GetTimecycle24Path>(
@@ -271,29 +295,57 @@ LoadModLoaderTimecycle()
 	wchar_t path[2 * MAX_PATH];
 	const bool selected = getPath && getPath(path, _countof(path));
 	FreeLibrary(plugin);
-	return selected && Load24HourFile(path);
+	return selected ? path : L"";
+}
+
+static FILE *
+OpenDiagnosticLog(const std::wstring &moduleDir)
+{
+	if(moduleDir.empty())
+		return nullptr;
+
+	const std::wstring ini = moduleDir + L"timecycle24.ini";
+	wchar_t setting[8];
+	GetPrivateProfileStringW(L"Diagnostics", L"Logging", L"0", setting, _countof(setting), ini.c_str());
+	if(wcscmp(setting, L"1") != 0)
+		return nullptr;
+
+	return _wfopen((moduleDir + L"timecycle24.log").c_str(), L"w, ccs=UTF-8");
 }
 
 static bool
 Load24HourCycle()
 {
-	if(LoadModLoaderTimecycle())
+	const std::wstring moduleDir = ModuleDirectory(dllModule);
+	const std::unique_ptr<FILE, decltype(&fclose)> log(OpenDiagnosticLog(moduleDir), &fclose);
+	bool found = false;
+	const auto loadIn = [&](const std::wstring &directory){
+		return !directory.empty() && Load24HourFile((directory + L"timecyc_24h.dat").c_str(), log.get(), found);
+	};
+
+	const std::wstring selected = ModLoaderTimecyclePath();
+	if(!selected.empty() && Load24HourFile(selected.c_str(), log.get(), found))
 		return true;
 
-	const std::wstring moduleDir = ModuleDirectory(dllModule);
-	if(Load24HourFileIn(moduleDir) || (!moduleDir.empty() && Load24HourFileIn(moduleDir + L"data\\")))
+	if(!moduleDir.empty() && (loadIn(moduleDir) || loadIn(moduleDir + L"data\\")))
 		return true;
 
 	// Also allow a mod layout with scripts\timecycle24.asi and data\timecyc_24h.dat.
 	const size_t parent = moduleDir.find_last_of(L'\\', moduleDir.size() - 2);
 	if(parent != std::wstring::npos && _wcsicmp(moduleDir.c_str() + parent + 1, L"scripts\\") == 0){
 		const std::wstring modDir = moduleDir.substr(0, parent + 1);
-		if(Load24HourFileIn(modDir) || Load24HourFileIn(modDir + L"data\\"))
+		if(loadIn(modDir) || loadIn(modDir + L"data\\"))
 			return true;
 	}
 
 	const std::wstring gameDir = ModuleDirectory(nullptr);
-	return !gameDir.empty() && Load24HourFileIn(gameDir + L"data\\");
+	if(!gameDir.empty() && loadIn(gameDir + L"data\\"))
+		return true;
+
+	if(log)
+		fwprintf(log.get(), L"%ls. Falling back to timecyc.dat.\n",
+			found ? L"No usable timecyc_24h.dat" : L"timecyc_24h.dat not found");
+	return false;
 }
 
 static void __declspec(naked)

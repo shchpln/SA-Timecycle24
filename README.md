@@ -36,6 +36,12 @@ If both folders are active and `Custom Timecycle` has higher priority, Mod Loade
 2. If that file is unavailable or unreadable, the ASI looks beside itself, in the mod folder's `data/` subfolder, and then in the game's `data/` folder. These local paths also work when the ASI is loaded without the companion DLL.
 3. If no usable 24-hour file is found, the game loads the standard `timecyc.dat` through its original loader. This includes any standard `timecyc.dat` replacement selected by Mod Loader.
 
+## Diagnostic log
+
+Place `timecycle24.ini` beside `timecycle24.asi` and set `Logging=1` under `[Diagnostics]` to write `timecycle24.log` in the same folder. Logging is disabled by default and when the INI is missing. Each enabled session overwrites the previous log.
+
+The log reports the loaded 24-hour file's full path, the line number of the first malformed row, a standard eight-slot table supplied in place of a 24-hour table, or a missing 24-hour file.
+
 ## Uninstall
 
 Remove `timecycle24.asi` and `modloader/.data/plugins/gta3/timecycle24.dll`. The game will use its regular timecycle loader on the next launch.

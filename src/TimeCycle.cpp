@@ -131,9 +131,14 @@ CTimeCycle::StartExtraColour(int extracolor, int keepInter)
 		CTimeCycle::m_ExtraColourInter = 1.0f;
 }
 
-bool
+TimecycleDataResult
 CTimeCycle::Load24HourData(FILE *file)
 {
+	const unsigned expectedRows = NUMWEATHERS * NUMHOURS;
+	unsigned lineNumber = 0;
+	unsigned rowCount = 0;
+	unsigned invalidLine = 0;
+	unsigned extraLine = 0;
 	char line[2048];
 
 	int ambr, ambg, ambb;
@@ -156,95 +161,128 @@ CTimeCycle::Load24HourData(FILE *file)
 	int waterfogalpha;
 	float dirMult;
 
-	for(int w = 0; w < NUMWEATHERS; w++)
-		for(int h = 0; h < NUMHOURS; h++){
-			const char *row;
+	while(fgets(line, sizeof(line), file)){
+		++lineNumber;
+		const bool longLine = strlen(line) == sizeof(line) - 1 && !strchr(line, '\n');
+		if(longLine){
+			int ch;
 			do{
-				if(!fgets(line, sizeof(line), file))
-					return false;
-				row = line + strspn(line, " \t\r\n");
-			}while(*row == '/' || *row == '\0');
-
-			if(sscanf(row, "%d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d"
-				" %f %f %f"
-				" %d %d %d"
-				" %f %f %f"
-				" %d %d %d" " %d %d %d"
-				" %f %f %f %f"
-				"  %f %f %f %f"
-				"  %f %f %f %f"
-				" %f %d %d %f",
-				&ambr, &ambg, &ambb,
-				&ambobjr, &ambobjg, &ambobjb,
-				&dirr, &dirg, &dirb,
-				&skytopr, &skytopg, &skytopb,
-				&skybotr, &skybotg, &skybotb,
-				&suncorer, &suncoreg, &suncoreb,
-				&suncoronar, &suncoronag, &suncoronab,
-				&sunsz, &sprsz, &sprbght,
-				&shdw, &lightshd, &poleshd,
-				&farclp, &fogst, &lightonground,
-				&lowcloudr, &lowcloudg, &lowcloudb,
-				&bottomcloudr, &bottomcloudg, &bottomcloudb,
-				&waterr, &waterg, &waterb, &watera,
-				&postfx1a, &postfx1r, &postfx1g, &postfx1b,
-				&postfx2a, &postfx2r, &postfx2g, &postfx2b,
-				&cloudalpha,
-				&radlimit,
-				&waterfogalpha,
-				&dirMult) != 52)
-				return false;
-			m_nAmbientRed[h][w] = ambr;
-			m_nAmbientGreen[h][w] = ambg;
-			m_nAmbientBlue[h][w] = ambb;
-			m_nAmbientRed_Obj[h][w] = ambobjr;
-			m_nAmbientGreen_Obj[h][w] = ambobjg;
-			m_nAmbientBlue_Obj[h][w] = ambobjb;
-			m_nSkyTopRed[h][w] = skytopr;
-			m_nSkyTopGreen[h][w] = skytopg;
-			m_nSkyTopBlue[h][w] = skytopb;
-			m_nSkyBottomRed[h][w] = skybotr;
-			m_nSkyBottomGreen[h][w] = skybotg;
-			m_nSkyBottomBlue[h][w] = skybotb;
-			m_nSunCoreRed[h][w] = suncorer;
-			m_nSunCoreGreen[h][w] = suncoreg;
-			m_nSunCoreBlue[h][w] = suncoreb;
-			m_nSunCoronaRed[h][w] = suncoronar;
-			m_nSunCoronaGreen[h][w] = suncoronag;
-			m_nSunCoronaBlue[h][w] = suncoronab;
-			m_fSunSize[h][w] = sunsz*10.0f + 0.5f;
-			m_fSpriteSize[h][w] = sprsz*10.0f + 0.5f;
-			m_fSpriteBrightness[h][w] = sprbght*10.0f + 0.5f;
-			m_nShadowStrength[h][w] = shdw;
-			m_nLightShadowStrength[h][w] = lightshd;
-			m_nPoleShadowStrength[h][w] = poleshd;
-			m_fFarClip[h][w] = farclp;
-			m_fFogStart[h][w] = fogst;
-			m_fLightsOnGroundBrightness[h][w] = lightonground*10.0f + 0.5f;
-			m_nLowCloudsRed[h][w] = lowcloudr;
-			m_nLowCloudsGreen[h][w] = lowcloudg;
-			m_nLowCloudsBlue[h][w] = lowcloudb;
-			m_nFluffyCloudsBottomRed[h][w] = bottomcloudr;
-			m_nFluffyCloudsBottomGreen[h][w] = bottomcloudg;
-			m_nFluffyCloudsBottomBlue[h][w] = bottomcloudb;
-			m_fWaterRed[h][w] = waterr;
-			m_fWaterGreen[h][w] = waterg;
-			m_fWaterBlue[h][w] = waterb;
-			m_fWaterAlpha[h][w] = watera;
-			m_fPostFx1Red[h][w] = postfx1r;
-			m_fPostFx1Green[h][w] = postfx1g;
-			m_fPostFx1Blue[h][w] = postfx1b;
-			m_fPostFx2Red[h][w] = postfx2r;
-			m_fPostFx2Green[h][w] = postfx2g;
-			m_fPostFx2Blue[h][w] = postfx2b;
-			m_fPostFx1Alpha[h][w] = postfx1a + postfx1a;
-			m_fPostFx2Alpha[h][w] = postfx2a + postfx2a;
-			m_fCloudAlpha[h][w] = cloudalpha;
-			m_nHighLightMinIntensity[h][w] = radlimit;
-			m_nWaterFogAlpha[h][w] = waterfogalpha;
-			m_nDirectionalMult[h][w] = dirMult*100.0f;
+				ch = fgetc(file);
+			}while(ch != '\n' && ch != EOF);
 		}
-	return true;
+
+		const char *row = line;
+		if(lineNumber == 1 && strncmp(row, "\xEF\xBB\xBF", 3) == 0)
+			row += 3;
+		row += strspn(row, " \t\r\n");
+		if(*row == '/' || (*row == '\0' && !longLine))
+			continue;
+
+		++rowCount;
+		if(rowCount > expectedRows){
+			if(extraLine == 0)
+				extraLine = lineNumber;
+			continue;
+		}
+
+		int end = 0;
+		const int fields = sscanf(row, "%d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d"
+			" %f %f %f"
+			" %d %d %d"
+			" %f %f %f"
+			" %d %d %d" " %d %d %d"
+			" %f %f %f %f"
+			"  %f %f %f %f"
+			"  %f %f %f %f"
+			" %f %d %d %f %n",
+			&ambr, &ambg, &ambb,
+			&ambobjr, &ambobjg, &ambobjb,
+			&dirr, &dirg, &dirb,
+			&skytopr, &skytopg, &skytopb,
+			&skybotr, &skybotg, &skybotb,
+			&suncorer, &suncoreg, &suncoreb,
+			&suncoronar, &suncoronag, &suncoronab,
+			&sunsz, &sprsz, &sprbght,
+			&shdw, &lightshd, &poleshd,
+			&farclp, &fogst, &lightonground,
+			&lowcloudr, &lowcloudg, &lowcloudb,
+			&bottomcloudr, &bottomcloudg, &bottomcloudb,
+			&waterr, &waterg, &waterb, &watera,
+			&postfx1a, &postfx1r, &postfx1g, &postfx1b,
+			&postfx2a, &postfx2r, &postfx2g, &postfx2b,
+			&cloudalpha,
+			&radlimit,
+			&waterfogalpha,
+			&dirMult, &end);
+		if(longLine || fields != 52 || (row[end] != '\0' && row[end] != '/')){
+			if(invalidLine == 0)
+				invalidLine = lineNumber;
+			continue;
+		}
+
+		const unsigned h = (rowCount - 1) % NUMHOURS;
+		const unsigned w = (rowCount - 1) / NUMHOURS;
+		m_nAmbientRed[h][w] = ambr;
+		m_nAmbientGreen[h][w] = ambg;
+		m_nAmbientBlue[h][w] = ambb;
+		m_nAmbientRed_Obj[h][w] = ambobjr;
+		m_nAmbientGreen_Obj[h][w] = ambobjg;
+		m_nAmbientBlue_Obj[h][w] = ambobjb;
+		m_nSkyTopRed[h][w] = skytopr;
+		m_nSkyTopGreen[h][w] = skytopg;
+		m_nSkyTopBlue[h][w] = skytopb;
+		m_nSkyBottomRed[h][w] = skybotr;
+		m_nSkyBottomGreen[h][w] = skybotg;
+		m_nSkyBottomBlue[h][w] = skybotb;
+		m_nSunCoreRed[h][w] = suncorer;
+		m_nSunCoreGreen[h][w] = suncoreg;
+		m_nSunCoreBlue[h][w] = suncoreb;
+		m_nSunCoronaRed[h][w] = suncoronar;
+		m_nSunCoronaGreen[h][w] = suncoronag;
+		m_nSunCoronaBlue[h][w] = suncoronab;
+		m_fSunSize[h][w] = sunsz*10.0f + 0.5f;
+		m_fSpriteSize[h][w] = sprsz*10.0f + 0.5f;
+		m_fSpriteBrightness[h][w] = sprbght*10.0f + 0.5f;
+		m_nShadowStrength[h][w] = shdw;
+		m_nLightShadowStrength[h][w] = lightshd;
+		m_nPoleShadowStrength[h][w] = poleshd;
+		m_fFarClip[h][w] = farclp;
+		m_fFogStart[h][w] = fogst;
+		m_fLightsOnGroundBrightness[h][w] = lightonground*10.0f + 0.5f;
+		m_nLowCloudsRed[h][w] = lowcloudr;
+		m_nLowCloudsGreen[h][w] = lowcloudg;
+		m_nLowCloudsBlue[h][w] = lowcloudb;
+		m_nFluffyCloudsBottomRed[h][w] = bottomcloudr;
+		m_nFluffyCloudsBottomGreen[h][w] = bottomcloudg;
+		m_nFluffyCloudsBottomBlue[h][w] = bottomcloudb;
+		m_fWaterRed[h][w] = waterr;
+		m_fWaterGreen[h][w] = waterg;
+		m_fWaterBlue[h][w] = waterb;
+		m_fWaterAlpha[h][w] = watera;
+		m_fPostFx1Red[h][w] = postfx1r;
+		m_fPostFx1Green[h][w] = postfx1g;
+		m_fPostFx1Blue[h][w] = postfx1b;
+		m_fPostFx2Red[h][w] = postfx2r;
+		m_fPostFx2Green[h][w] = postfx2g;
+		m_fPostFx2Blue[h][w] = postfx2b;
+		m_fPostFx1Alpha[h][w] = postfx1a + postfx1a;
+		m_fPostFx2Alpha[h][w] = postfx2a + postfx2a;
+		m_fCloudAlpha[h][w] = cloudalpha;
+		m_nHighLightMinIntensity[h][w] = radlimit;
+		m_nWaterFogAlpha[h][w] = waterfogalpha;
+		m_nDirectionalMult[h][w] = dirMult*100.0f;
+	}
+
+	if(ferror(file))
+		return {TimecycleDataResult::ReadError, lineNumber + 1, rowCount};
+	// The stock table has eight rows per weather and may omit trailing fields.
+	if(rowCount == NUMWEATHERS * 8)
+		return {TimecycleDataResult::StandardLayout, 0, rowCount};
+	if(invalidLine != 0)
+		return {TimecycleDataResult::InvalidRow, invalidLine, rowCount};
+	if(rowCount != expectedRows)
+		return {TimecycleDataResult::WrongRowCount, extraLine ? extraLine : lineNumber + 1, rowCount};
+	return {TimecycleDataResult::Loaded, 0, rowCount};
 }
 
 void

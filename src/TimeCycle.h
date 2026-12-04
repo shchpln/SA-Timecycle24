@@ -8,6 +8,14 @@ struct CTimeCycleBox
 	float falloff;
 };
 
+struct TimecycleDataResult
+{
+	enum Status { Loaded, StandardLayout, InvalidRow, WrongRowCount, ReadError };
+	Status status;
+	unsigned line;
+	unsigned rows;
+};
+
 class CTimeCycle
 {
 public:
@@ -93,7 +101,7 @@ public:
 	static CColourSet &m_CurrentColours;
 #endif
 
-	static bool Load24HourData(FILE *file);
+	static TimecycleDataResult Load24HourData(FILE *file);
 	static void ResetAfterLoad();
 	static void CalcColoursForPoint(float x, float y, float z, CColourSet *colorset);
 	static void StartExtraColour(int extracolor, int keepInter);

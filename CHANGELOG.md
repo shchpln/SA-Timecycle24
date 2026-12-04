@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added optional diagnostic logging, disabled by default and when the INI is missing. It reports the loaded file path, invalid line numbers, standard-format tables, and missing 24-hour data.
 - Added a Mod Loader plugin that selects `timecyc_24h.dat` according to the active profile and mod priorities. Changes to the selected file take effect after restarting the game.
 
 ### Fixed

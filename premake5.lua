@@ -21,6 +21,7 @@ project "timecycle24"
 	includedirs { "src", os.getenv("RWSDK36") }
 	targetdir "bin/%{cfg.buildcfg}"
 	targetextension ".asi"
+	postbuildcommands { [[copy /Y "$(ProjectDir)..\timecycle24.ini" "$(TargetDir)timecycle24.ini"]] }
 	characterset "MBCS"
 
 project "timecycle24-modloader"
