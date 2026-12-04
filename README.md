@@ -2,6 +2,13 @@
 
 SA-Timecycle24 gives Grand Theft Auto: San Andreas a timecycle with 24 hourly entries per weather instead of the stock eight time slots. The Mod Loader companion plugin lets other mods override the 24-hour data using the active profile and mod priorities.
 
+## Differences from the original release
+
+- **Mod-local data.** The original build looked in the game's `data/` directory. This version also loads `timecyc_24h.dat` from the mod folder.
+- **Mod Loader priorities.** The companion `timecycle24.dll` lets separate mods supply competing 24-hour tables. Mod Loader selects the replacement using the active profile and mod priorities.
+- **Standard timecycle fallback.** If the 24-hour table is missing or invalid, the game uses its original `timecyc.dat` loader. This keeps ordinary Mod Loader replacements usable and prevents eight-slot data from reaching the 24-hour parser.
+- **Optional diagnostics.** The INI can enable a log of the selected file, the first malformed line, a standard eight-slot table, or missing 24-hour data. Logging defaults to off.
+
 ## Requirements
 
 - Grand Theft Auto: San Andreas 1.0 US (Hoodlum), the original 32-bit PC release.
@@ -56,7 +63,3 @@ See [CHANGELOG.md](CHANGELOG.md).
 - [GitHub](https://github.com/shchpln)
 - [LibertyCity](https://libertycity.ru/user/shchpln/)
 - [Nexus Mods](https://www.nexusmods.com/profile/shchpln)
-
-## Distribution
-
-Including SA-Timecycle24 in free or paid modpacks, or publishing it on other sites or platforms, requires prior permission from shchpln.
