@@ -9,5 +9,7 @@
 
 ### Fixed
 
+- Show the plugin author in the Mod Loader startup log.
+
 - Search for `timecyc_24h.dat` in the mod folder before checking the game's `data` directory when Mod Loader does not provide a usable replacement.
 - Fall back to the game's standard `timecyc.dat` loader when no usable 24-hour file is available. This preserves Mod Loader replacements for the standard file and prevents their eight-slot data from reaching the 24-hour parser.

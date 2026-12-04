@@ -59,6 +59,7 @@ GetPluginData(modloader_plugin_t *plugin)
 	plugin->extable = extensions;
 	plugin->extable_len = _countof(extensions);
 	plugin->GetVersion = [](modloader_plugin_t *) { return "1.0"; };
+	plugin->GetAuthor = [](modloader_plugin_t *) { return "shchpln"; };
 	plugin->GetBehaviour = GetBehaviour;
 	plugin->InstallFile = InstallFile;
 	plugin->ReinstallFile = InstallFile;
