@@ -1,0 +1,12 @@
+# Changelog
+
+## 2026-12-04
+
+### Added
+
+- Added a Mod Loader plugin that selects `timecyc_24h.dat` according to the active profile and mod priorities. Changes to the selected file take effect after restarting the game.
+
+### Fixed
+
+- Search for `timecyc_24h.dat` in the mod folder before checking the game's `data` directory when Mod Loader does not provide a usable replacement.
+- Fall back to the game's standard `timecyc.dat` loader when no usable 24-hour file is available. This preserves Mod Loader replacements for the standard file and prevents their eight-slot data from reaching the 24-hour parser.

@@ -1,4 +1,5 @@
 #include "gta.h"
+#include <string>
 
 HMODULE dllModule;
 
@@ -65,8 +66,8 @@ mod24_2(void)
 
 
 
-void
-patch(void)
+static void
+Patch24HourCycle()
 {
 	// HOODLUM
 	if(*(uint*)0x55F4C5 == 0xFFEA63EE){
@@ -205,10 +206,6 @@ patch(void)
 	Patch<void*>(0x560C61, (void*)&CTimeCycle::m_nAmbientRed);
 	Patch<void*>(0x5BBD11, (void*)&CTimeCycle::m_nAmbientRed);
 
-	static char *timecycstr = "timecyc_24h.dat";
-	Patch<char*>(0x5BBAD9 +1, timecycstr);
-	Patch<int>(0x5BBB18 +1, NUMHOURS);
-
 	Patch<uchar*>(0x560572, timecycleHours + 0x0);
 	Patch<uchar*>(0x56051E, timecycleHours + 0x1);
 	Patch<uchar*>(0x560579, timecycleHours + 0x1);
@@ -224,13 +221,103 @@ patch(void)
 
 #ifdef REPLACE
 	// replace functions!
-	InjectHook(0x5BBAC0, CTimeCycle::Initialise, PATCH_JUMP);
 	InjectHook(0x55F4B0, &CColourSet::ctor, PATCH_JUMP);
 	InjectHook(0x55F870, &CColourSet::Interpolate, PATCH_JUMP);
 	InjectHook(0x5603D0, CTimeCycle::CalcColoursForPoint, PATCH_JUMP);
 	InjectHook(0x5616E0, CTimeCycle::FindFarClipForCoors, PATCH_JUMP);
 	InjectHook(0x561760, CTimeCycle::Update, PATCH_JUMP);
 #endif
+}
+
+static std::wstring
+ModuleDirectory(HMODULE module)
+{
+	wchar_t path[MAX_PATH];
+	const DWORD length = GetModuleFileNameW(module, path, _countof(path));
+	if(length == 0 || length >= _countof(path))
+		return {};
+	const std::wstring filename(path, length);
+	return filename.substr(0, filename.find_last_of(L"\\") + 1);
+}
+
+static bool
+Load24HourFile(const wchar_t *path)
+{
+	FILE *file = _wfopen(path, L"rb");
+	if(!file)
+		return false;
+
+	const bool loaded = CTimeCycle::Load24HourData(file);
+	fclose(file);
+	return loaded;
+}
+
+static bool
+Load24HourFileIn(const std::wstring &directory)
+{
+	return !directory.empty() && Load24HourFile((directory + L"timecyc_24h.dat").c_str());
+}
+
+static bool
+LoadModLoaderTimecycle()
+{
+	HMODULE plugin;
+	if(!GetModuleHandleExW(0, L"timecycle24.dll", &plugin))
+		return false;
+
+	using GetTimecycle24Path = BOOL (*)(wchar_t *, size_t);
+	const auto getPath = reinterpret_cast<GetTimecycle24Path>(
+		GetProcAddress(plugin, "GetTimecycle24Path"));
+	wchar_t path[2 * MAX_PATH];
+	const bool selected = getPath && getPath(path, _countof(path));
+	FreeLibrary(plugin);
+	return selected && Load24HourFile(path);
+}
+
+static bool
+Load24HourCycle()
+{
+	if(LoadModLoaderTimecycle())
+		return true;
+
+	const std::wstring moduleDir = ModuleDirectory(dllModule);
+	if(Load24HourFileIn(moduleDir) || (!moduleDir.empty() && Load24HourFileIn(moduleDir + L"data\\")))
+		return true;
+
+	// Also allow a mod layout with scripts\timecycle24.asi and data\timecyc_24h.dat.
+	const size_t parent = moduleDir.find_last_of(L'\\', moduleDir.size() - 2);
+	if(parent != std::wstring::npos && _wcsicmp(moduleDir.c_str() + parent + 1, L"scripts\\") == 0){
+		const std::wstring modDir = moduleDir.substr(0, parent + 1);
+		if(Load24HourFileIn(modDir) || Load24HourFileIn(modDir + L"data\\"))
+			return true;
+	}
+
+	const std::wstring gameDir = ModuleDirectory(nullptr);
+	return !gameDir.empty() && Load24HourFileIn(gameDir + L"data\\");
+}
+
+static void __declspec(naked)
+InitialiseOriginalCycle()
+{
+	_asm{
+		sub esp, 0E0h
+		push 0x5BBAC6
+		retn
+	}
+}
+
+static void
+InitialiseCycle()
+{
+	// Reloads of timecyc.dat leave a loaded 24-hour table in use.
+	static const bool use24Hours = Load24HourCycle();
+	if(!use24Hours){
+		InitialiseOriginalCycle();
+		return;
+	}
+
+	static const bool patched = (Patch24HourCycle(), true);
+	CTimeCycle::ResetAfterLoad();
 }
 
 BOOL WINAPI
@@ -242,7 +329,11 @@ DllMain(HINSTANCE hInst, DWORD reason, LPVOID)
 		   *(DWORD*)DynBaseAddress(0x8245BC) == 0x94BF)
 			return FALSE;
 		dllModule = hInst;
-		patch();
+		// The original prologue is replayed by InitialiseOriginalCycle.
+		const unsigned char prologue[] = {0x81, 0xEC, 0xE0, 0x00, 0x00, 0x00};
+		if(memcmp(reinterpret_cast<const void*>(0x5BBAC0), prologue, sizeof(prologue)) != 0)
+			return FALSE;
+		InjectHook(0x5BBAC0, InitialiseCycle, PATCH_JUMP);
 	}
 	return TRUE;
 }

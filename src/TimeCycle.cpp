@@ -131,12 +131,10 @@ CTimeCycle::StartExtraColour(int extracolor, int keepInter)
 		CTimeCycle::m_ExtraColourInter = 1.0f;
 }
 
-void
-CTimeCycle::Initialise(bool unused)
+bool
+CTimeCycle::Load24HourData(FILE *file)
 {
-	int fd;
-	int w, h;
-	char *line;
+	char line[2048];
 
 	int ambr, ambg, ambb;
 	int ambobjr, ambobjg, ambobjb;
@@ -158,16 +156,16 @@ CTimeCycle::Initialise(bool unused)
 	int waterfogalpha;
 	float dirMult;
 
-	CFileMgr::SetDir("DATA");
-	fd = CFileMgr::OpenFile("TIMECYC_24H.DAT", "rb");
-	CFileMgr::SetDir("");
+	for(int w = 0; w < NUMWEATHERS; w++)
+		for(int h = 0; h < NUMHOURS; h++){
+			const char *row;
+			do{
+				if(!fgets(line, sizeof(line), file))
+					return false;
+				row = line + strspn(line, " \t\r\n");
+			}while(*row == '/' || *row == '\0');
 
-	for(w = 0; w < NUMWEATHERS; w++)
-		for(h = 0; h < NUMHOURS; h++){
-			while(line = CFileLoader::LoadLine(fd), line)
-				if(line[0] != '/' && line[0] != '\0')
-					break;
-			sscanf(line, "%d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d"
+			if(sscanf(row, "%d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d" " %d %d %d"
 				" %f %f %f"
 				" %d %d %d"
 				" %f %f %f"
@@ -194,7 +192,8 @@ CTimeCycle::Initialise(bool unused)
 				&cloudalpha,
 				&radlimit,
 				&waterfogalpha,
-				&dirMult);
+				&dirMult) != 52)
+				return false;
 			m_nAmbientRed[h][w] = ambr;
 			m_nAmbientGreen[h][w] = ambg;
 			m_nAmbientBlue[h][w] = ambb;
@@ -245,7 +244,12 @@ CTimeCycle::Initialise(bool unused)
 			m_nWaterFogAlpha[h][w] = waterfogalpha;
 			m_nDirectionalMult[h][w] = dirMult*100.0f;
 		}
-	CFileMgr::CloseFile(fd);
+	return true;
+}
+
+void
+CTimeCycle::ResetAfterLoad()
+{
 	float c = cos(0.7853981852531433);
 	m_vecDirnLightToSun.x = cos(-2.356194496154785) * c;
 	m_vecDirnLightToSun.y = sin(-2.356194496154785) * c;

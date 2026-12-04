@@ -1,31 +1,32 @@
 workspace "timecycle24"
 	configurations { "Release", "Debug" }
+	architecture "x86"
 	location "build"
-   
-	files { "src/*.*" }
-   
-	includedirs { "src" }
-	includedirs { os.getenv("RWSDK36") }
-   
-project "timecycle24"
-	kind "SharedLib"
-	language "C++"
-	targetdir "bin/%{cfg.buildcfg}"
-	targetextension ".asi"
-	characterset ("MBCS")
 
 	filter "configurations:Debug"
 		defines { "DEBUG" }
 		symbols "On"
-		debugdir "C:/Users/aap/games/gtasa"
-		debugcommand "C:/Users/aap/games/gtasa/gta_sa.exe"
-		postbuildcommands "copy /y \"$(TargetPath)\" \"C:\\Users\\aap\\games\\gtasa\\scripts\\timecycle24.asi\""
-
 
 	filter "configurations:Release"
 		defines { "NDEBUG" }
 		optimize "On"
 		flags { "StaticRuntime" }
-		debugdir "C:/Users/aap/games/gtasa"
-		debugcommand "C:/Users/aap/games/gtasa/gta_sa.exe"
-		postbuildcommands "copy /y \"$(TargetPath)\" \"C:\\Users\\aap\\games\\gtasa\\scripts\\timecycle24.asi\""
+
+	filter {}
+
+project "timecycle24"
+	kind "SharedLib"
+	language "C++"
+	files { "src/*.*" }
+	includedirs { "src", os.getenv("RWSDK36") }
+	targetdir "bin/%{cfg.buildcfg}"
+	targetextension ".asi"
+	characterset "MBCS"
+
+project "timecycle24-modloader"
+	kind "SharedLib"
+	language "C++"
+	files { "modloader/*.*" }
+	targetdir "bin/%{cfg.buildcfg}"
+	targetname "timecycle24"
+	postbuildcommands { [[copy /Y "$(ProjectDir)..\modloader\timecycle24.md" "$(TargetDir)timecycle24.md"]] }

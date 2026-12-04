@@ -93,7 +93,8 @@ public:
 	static CColourSet &m_CurrentColours;
 #endif
 
-	static void Initialise(bool unused);
+	static bool Load24HourData(FILE *file);
+	static void ResetAfterLoad();
 	static void CalcColoursForPoint(float x, float y, float z, CColourSet *colorset);
 	static void StartExtraColour(int extracolor, int keepInter);
 	static void FindTimeCycleBox(float x, float y, float z, CTimeCycleBox **box, float *interp, bool checkLod, bool checkFar, CTimeCycleBox *exclude);
